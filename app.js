@@ -239,7 +239,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.4",
+                version: "v1.7.5",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3370,17 +3370,15 @@
             document.getElementById('summaryFiguresModal').classList.add('hidden');
         }
 
-        function computeAndRenderSummaryFigures() {
-            let drillingTableHtml = '';
-            let totalSoilFootageAll = 0;
-            let totalRockFootageAll = 0;
-            let totalDrilledFootageAll = 0;
-
+        function getProjectDrillingSummaryData() {
+            let totalSoilFootage = 0;
+            let totalRockFootage = 0;
+            let totalDrilledFootage = 0;
             const uscsFootageMap = {};
-            let recoveryPercentages = [];
-            let rqdPercentages = [];
+            const recoveryPercentages = [];
+            const rqdPercentages = [];
 
-            borings.forEach(b => {
+            const boringSummaries = borings.map(b => {
                 const totalDepth = parseFloat(b.totalDepth) || 0.0;
                 let depthToRock = "N/A";
                 let rockFootage = 0;
@@ -3410,19 +3408,9 @@
                     rockFootage = 0;
                 }
 
-                totalSoilFootageAll += soilFootage;
-                totalRockFootageAll += rockFootage;
-                totalDrilledFootageAll += totalDepth;
-
-                drillingTableHtml += `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td class="py-2.5 px-3 font-bold text-amber-600 dark:text-amber-400">${b.id || 'N/A'}</td>
-                        <td class="py-2.5 px-3 text-right">${depthToRock}</td>
-                        <td class="py-2.5 px-3 text-right">${soilFootage.toFixed(1)}'</td>
-                        <td class="py-2.5 px-3 text-right">${rockFootage.toFixed(1)}'</td>
-                        <td class="py-2.5 px-3 text-right font-extrabold">${totalDepth.toFixed(1)}'</td>
-                    </tr>
-                `;
+                totalSoilFootage += soilFootage;
+                totalRockFootage += rockFootage;
+                totalDrilledFootage += totalDepth;
 
                 const samples = b.samples || [];
                 if (samples.length > 0) {
@@ -3434,27 +3422,64 @@
                 } else if (soilFootage > 0) {
                     uscsFootageMap['UNCLASSIFIED'] = (uscsFootageMap['UNCLASSIFIED'] || 0) + soilFootage;
                 }
+
+                return {
+                    id: b.id || 'N/A',
+                    terminationReason: String(b.terminationReason || '').trim(),
+                    depthToRock,
+                    soilFootage,
+                    rockFootage,
+                    totalDepth
+                };
             });
+
+            return {
+                borings: boringSummaries,
+                totalSoilFootage,
+                totalRockFootage,
+                totalDrilledFootage,
+                uscsFootageMap,
+                recoveryPercentages,
+                rqdPercentages
+            };
+        }
+
+        function computeAndRenderSummaryFigures() {
+            const summary = getProjectDrillingSummaryData();
+            const drillingTableHtml = summary.borings.map(b => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-2.5 px-3 font-bold text-amber-600 dark:text-amber-400">${b.id}</td>
+                    <td class="py-2.5 px-3 text-right">${b.depthToRock}</td>
+                    <td class="py-2.5 px-3 text-right">${b.soilFootage.toFixed(1)}'</td>
+                    <td class="py-2.5 px-3 text-right">${b.rockFootage.toFixed(1)}'</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold">${b.totalDepth.toFixed(1)}'</td>
+                </tr>
+            `).join('');
+
+            const soilSampleCount = borings.reduce((count, boring) => count + (Array.isArray(boring.samples) ? boring.samples.length : 0), 0);
+            const rockRunCount = borings.reduce((count, boring) => count + (Array.isArray(boring.rockSamples) ? boring.rockSamples.length : 0), 0);
+            document.getElementById('summarySoilSampleCount').textContent = soilSampleCount.toLocaleString();
+            document.getElementById('summaryRockRunCount').textContent = rockRunCount.toLocaleString();
 
             document.getElementById('summaryDrillingTbody').innerHTML = drillingTableHtml + `
                 <tr class="bg-slate-100 dark:bg-slate-800 font-extrabold">
                     <td class="py-2.5 px-3">TOTAL / PROJECT</td>
                     <td class="py-2.5 px-3 text-right">--</td>
-                    <td class="py-2.5 px-3 text-right">${totalSoilFootageAll.toFixed(1)}'</td>
-                    <td class="py-2.5 px-3 text-right">${totalRockFootageAll.toFixed(1)}'</td>
-                    <td class="py-2.5 px-3 text-right text-amber-600 dark:text-amber-400">${totalDrilledFootageAll.toFixed(1)}'</td>
+                    <td class="py-2.5 px-3 text-right">${summary.totalSoilFootage.toFixed(1)}'</td>
+                    <td class="py-2.5 px-3 text-right">${summary.totalRockFootage.toFixed(1)}'</td>
+                    <td class="py-2.5 px-3 text-right text-amber-600 dark:text-amber-400">${summary.totalDrilledFootage.toFixed(1)}'</td>
                 </tr>
             `;
 
             renderGroundwaterSummary();
             renderSampleSummaryTable();
-            renderUSCSPieChart(uscsFootageMap);
-            renderSoilRockPieChart(totalSoilFootageAll, totalRockFootageAll);
-            renderPercentageHistogram('recoveryHistogram', recoveryPercentages, 'Recovery Quality (%)', '#10b981');
-            renderPercentageHistogram('rqdHistogram', rqdPercentages, 'RQD Quality (%)', '#3b82f6');
+            renderUSCSPieChart(summary.uscsFootageMap);
+            renderSoilRockPieChart(summary.totalSoilFootage, summary.totalRockFootage);
+            renderPercentageHistogram('recoveryHistogram', summary.recoveryPercentages, 'Recovery Quality (%)', '#10b981');
+            renderPercentageHistogram('rqdHistogram', summary.rqdPercentages, 'RQD Quality (%)', '#3b82f6');
         }
 
-        function renderGroundwaterSummary() {
+        function getGroundwaterSummaryData() {
             const categories = ['ATD', 'AD', 'Next Day', 'After Coring', 'After Rotary Wash', 'Other'];
             const categoryStats = new Map(categories.map(category => [category, { depths: [], borings: new Set() }]));
             let boringsWithWater = 0;
@@ -3484,26 +3509,43 @@
                 else boringsWithoutWater++;
             });
 
-            document.getElementById('gwStatWithWater').textContent = boringsWithWater;
-            document.getElementById('gwStatWithoutWater').textContent = boringsWithoutWater;
+            return {
+                boringsWithWater,
+                boringsWithoutWater,
+                categories: categories.map(category => {
+                    const stats = categoryStats.get(category);
+                    const depths = stats.depths;
+                    const minDepth = depths.reduce((minimum, depth) => Math.min(minimum, depth), Infinity);
+                    const maxDepth = depths.reduce((maximum, depth) => Math.max(maximum, depth), -Infinity);
+                    return {
+                        category,
+                        minDepth: depths.length ? minDepth : null,
+                        maxDepth: depths.length ? maxDepth : null,
+                        averageDepth: depths.length ? depths.reduce((sum, depth) => sum + depth, 0) / depths.length : null,
+                        readingCount: depths.length,
+                        boringCount: stats.borings.size
+                    };
+                })
+            };
+        }
 
+        function renderGroundwaterSummary() {
+            const summary = getGroundwaterSummaryData();
+            document.getElementById('gwStatWithWater').textContent = summary.boringsWithWater;
+            document.getElementById('gwStatWithoutWater').textContent = summary.boringsWithoutWater;
             const tbody = document.getElementById('gwCategorySummaryTbody');
             tbody.replaceChildren();
-            categories.forEach(category => {
-                const stats = categoryStats.get(category);
-                const depths = stats.depths;
-                const minDepth = depths.reduce((minimum, depth) => Math.min(minimum, depth), Infinity);
-                const maxDepth = depths.reduce((maximum, depth) => Math.max(maximum, depth), -Infinity);
-                const values = depths.length
+            summary.categories.forEach(category => {
+                const values = category.readingCount
                     ? [
-                        category,
-                        `${minDepth.toFixed(1)} ft`,
-                        `${maxDepth.toFixed(1)} ft`,
-                        `${(depths.reduce((sum, depth) => sum + depth, 0) / depths.length).toFixed(1)} ft`,
-                        String(depths.length),
-                        String(stats.borings.size)
+                        category.category,
+                        `${category.minDepth.toFixed(1)} ft`,
+                        `${category.maxDepth.toFixed(1)} ft`,
+                        `${category.averageDepth.toFixed(1)} ft`,
+                        String(category.readingCount),
+                        String(category.boringCount)
                     ]
-                    : [category, '--', '--', '--', '0', '0'];
+                    : [category.category, '--', '--', '--', '0', '0'];
                 const row = document.createElement('tr');
                 row.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
                 values.forEach((value, index) => {
@@ -3516,6 +3558,221 @@
                 });
                 tbody.appendChild(row);
             });
+        }
+
+        function escapeReportHTML(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatReportFeet(value) {
+            return Number.isFinite(value) ? `${value.toFixed(1)} ft` : '--';
+        }
+
+        function buildClientSummaryReportHTML() {
+            const drilling = getProjectDrillingSummaryData();
+            const groundwater = getGroundwaterSummaryData();
+            const recordedDepths = drilling.borings
+                .map(boring => boring.totalDepth)
+                .filter(depth => Number.isFinite(depth) && depth > 0);
+            const totalRecordedDepth = recordedDepths.reduce((sum, depth) => sum + depth, 0);
+            const averageDepth = recordedDepths.length ? totalRecordedDepth / recordedDepths.length : null;
+            const depthRange = recordedDepths.length
+                ? `${Math.min(...recordedDepths).toFixed(1)}–${Math.max(...recordedDepths).toFixed(1)} ft`
+                : '--';
+            const completedCount = drilling.borings.filter(boring => boring.terminationReason !== '').length;
+            const reportDate = formatMilitaryDate(new Date().toISOString().slice(0, 10)) || '';
+            const projectName = String(projectMeta.name || '').trim();
+            const projectTitle = projectName || 'Project Summary Report';
+            const totalFootage = drilling.totalSoilFootage + drilling.totalRockFootage;
+            const soilPercent = totalFootage > 0 ? (drilling.totalSoilFootage / totalFootage) * 100 : 0;
+            const rockPercent = totalFootage > 0 ? (drilling.totalRockFootage / totalFootage) * 100 : 0;
+
+            const drillingRows = drilling.borings.map(boring => `
+                <tr>
+                    <td>${escapeReportHTML(boring.id)}</td>
+                    <td class="numeric">${escapeReportHTML(boring.depthToRock)}</td>
+                    <td class="numeric">${formatReportFeet(boring.soilFootage)}</td>
+                    <td class="numeric">${formatReportFeet(boring.rockFootage)}</td>
+                    <td class="numeric">${formatReportFeet(boring.totalDepth)}</td>
+                </tr>
+            `).join('');
+            const groundwaterRows = [];
+            borings.forEach(boring => {
+                (boring.gw || []).forEach(observation => {
+                    if (!observation) return;
+                    const rawDepth = String(observation.depth == null ? '' : observation.depth).trim();
+                    if (!rawDepth) return;
+                    const depth = Number(rawDepth);
+                    if (!Number.isFinite(depth)) return;
+                    const observationType = normalizeGroundwaterObservationType(observation.time);
+                    if (observationType.toLowerCase() === 'cave in') return;
+                    const customTime = String(observation.customTime || '').trim();
+                    const observationLabel = observationType === 'Other' && customTime
+                        ? `Other — ${customTime}`
+                        : observationType || 'Unspecified';
+                    groundwaterRows.push(`
+                        <tr>
+                            <td>${escapeReportHTML(boring.id || 'N/A')}</td>
+                            <td class="numeric">${depth.toFixed(1)} ft</td>
+                            <td>${escapeReportHTML(observationLabel)}</td>
+                        </tr>
+                    `);
+                });
+            });
+            const groundwaterStatsRows = groundwater.categories.map(category => `
+                <tr>
+                    <td>${escapeReportHTML(category.category)}</td>
+                    <td class="numeric">${category.readingCount ? formatReportFeet(category.minDepth) : '--'}</td>
+                    <td class="numeric">${category.readingCount ? formatReportFeet(category.maxDepth) : '--'}</td>
+                    <td class="numeric">${category.readingCount ? formatReportFeet(category.averageDepth) : '--'}</td>
+                    <td class="numeric">${category.readingCount}</td>
+                    <td class="numeric">${category.boringCount}</td>
+                </tr>
+            `).join('');
+            const soilRockChart = totalFootage > 0
+                ? `<div class="footage-bar" role="img" aria-label="Soil drilling ${soilPercent.toFixed(1)} percent; rock coring ${rockPercent.toFixed(1)} percent">
+                    <span class="soil-segment" style="width:${soilPercent.toFixed(2)}%"></span>
+                    <span class="rock-segment" style="width:${rockPercent.toFixed(2)}%"></span>
+                </div>`
+                : '<p class="empty-state">No drilling footage recorded.</p>';
+            const noGroundwater = '<tr><td colspan="3" class="empty-state">No groundwater levels recorded.</td></tr>';
+            const noDrilling = '<tr><td colspan="5" class="empty-state">No borings recorded.</td></tr>';
+            const chartLegend = `
+                <div class="legend">
+                    <span><i class="swatch soil-swatch"></i>Soil drilling: ${formatReportFeet(drilling.totalSoilFootage)} (${soilPercent.toFixed(1)}%)</span>
+                    <span><i class="swatch rock-swatch"></i>Rock coring: ${formatReportFeet(drilling.totalRockFootage)} (${rockPercent.toFixed(1)}%)</span>
+                </div>
+            `;
+
+            return `<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <title>${escapeReportHTML(projectTitle)} - Summary Report</title>
+                    <style>
+                        @page { size: letter portrait; margin: 0.55in; }
+                        * { box-sizing: border-box; }
+                        body { margin: 0; color: #172033; font: 10pt/1.4 Arial, Helvetica, sans-serif; }
+                        h1 { margin: 0; font-size: 24pt; line-height: 1.15; color: #172033; }
+                        h2 { margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid #d5dee9; font-size: 13pt; color: #172033; }
+                        p { margin: 0; }
+                        .report-header { border-bottom: 4px solid #f59e0b; padding-bottom: 14px; }
+                        .eyebrow { margin-bottom: 5px; color: #64748b; font-size: 8pt; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+                        .metadata { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 12px; margin-top: 14px; }
+                        .meta-label { display: block; margin-bottom: 2px; color: #64748b; font-size: 8pt; font-weight: 700; text-transform: uppercase; }
+                        .meta-value { font-size: 10pt; font-weight: 600; overflow-wrap: anywhere; }
+                        .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 15px; }
+                        .stat { min-height: 64px; padding: 9px; border: 1px solid #d8e0e9; border-radius: 6px; background: #f8fafc; }
+                        .stat-label { display: block; margin-bottom: 5px; color: #64748b; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; }
+                        .stat-value { display: block; font-size: 14pt; font-weight: 700; color: #172033; }
+                        .stat-note { display: block; margin-top: 2px; color: #64748b; font-size: 7pt; }
+                        section { margin-top: 18px; break-inside: avoid; }
+                        table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+                        thead { display: table-header-group; }
+                        th { padding: 6px 7px; background: #edf2f7; color: #334155; text-align: left; font-size: 7.5pt; text-transform: uppercase; }
+                        td { padding: 6px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+                        .numeric { text-align: right; white-space: nowrap; }
+                        .total-row td { border-top: 2px solid #94a3b8; font-weight: 700; }
+                        .footage-bar { display: flex; width: 100%; height: 24px; overflow: hidden; border-radius: 4px; background: #e2e8f0; }
+                        .soil-segment { background: #f59e0b; }
+                        .rock-segment { background: #475569; }
+                        .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 9px; font-size: 9pt; }
+                        .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+                        .soil-swatch { background: #f59e0b; }
+                        .rock-swatch { background: #475569; }
+                        .empty-state { padding: 10px; color: #64748b; text-align: center; }
+                        .report-note { margin-top: 16px; padding-top: 8px; border-top: 1px solid #d8e0e9; color: #64748b; font-size: 8pt; }
+                        .print-controls { display: flex; justify-content: center; gap: 12px; padding: 14px; background: #f1f5f9; }
+                        .print-controls button { border: 0; border-radius: 5px; padding: 9px 16px; background: #f59e0b; color: #172033; font-weight: 700; cursor: pointer; }
+                        @media print {
+                            .print-controls { display: none; }
+                            section { break-inside: auto; }
+                            tr { break-inside: avoid; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="print-controls">
+                        <button onclick="window.print()">Print / Save as PDF</button>
+                        <span>Paper size: Letter</span>
+                    </div>
+                    <main>
+                        <header class="report-header">
+                            <p class="eyebrow">StrataScribe | Project Summary</p>
+                            <h1>${escapeReportHTML(projectTitle)}</h1>
+                            <div class="metadata">
+                                <div><span class="meta-label">Client</span><span class="meta-value">${escapeReportHTML(projectMeta.client || 'Not provided')}</span></div>
+                                <div><span class="meta-label">Project Number</span><span class="meta-value">${escapeReportHTML(projectMeta.number || 'Not provided')}</span></div>
+                                <div><span class="meta-label">Report Date</span><span class="meta-value">${escapeReportHTML(reportDate)}</span></div>
+                            </div>
+                        </header>
+                        <section>
+                            <h2>Project Statistics</h2>
+                            <div class="stats">
+                                <div class="stat"><span class="stat-label">Boring Records</span><span class="stat-value">${drilling.borings.length}</span></div>
+                                <div class="stat"><span class="stat-label">Termination Reasons Recorded</span><span class="stat-value">${completedCount}</span><span class="stat-note">Any recorded termination reason</span></div>
+                                <div class="stat"><span class="stat-label">Combined Total Depth</span><span class="stat-value">${formatReportFeet(totalRecordedDepth)}</span></div>
+                                <div class="stat"><span class="stat-label">Average Boring Depth</span><span class="stat-value">${averageDepth === null ? '--' : formatReportFeet(averageDepth)}</span></div>
+                                <div class="stat"><span class="stat-label">Boring Depth Range</span><span class="stat-value">${escapeReportHTML(depthRange)}</span></div>
+                            </div>
+                        </section>
+                        <section>
+                            <h2>Drilling Footage by Boring</h2>
+                            <table>
+                                <thead><tr><th>Boring ID</th><th class="numeric">Depth to Rock</th><th class="numeric">Soil Footage</th><th class="numeric">Rock Footage</th><th class="numeric">Total Depth</th></tr></thead>
+                                <tbody>
+                                    ${drillingRows || noDrilling}
+                                    <tr class="total-row">
+                                        <td>Total / Project</td><td class="numeric">--</td>
+                                        <td class="numeric">${formatReportFeet(drilling.totalSoilFootage)}</td>
+                                        <td class="numeric">${formatReportFeet(drilling.totalRockFootage)}</td>
+                                        <td class="numeric">${formatReportFeet(drilling.totalDrilledFootage)}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+                        <section>
+                            <h2>Soil and Rock Drilled Footage</h2>
+                            ${soilRockChart}
+                            ${chartLegend}
+                        </section>
+                        <section>
+                            <h2>Groundwater Levels by Boring</h2>
+                            <table>
+                                <thead><tr><th>Boring ID</th><th class="numeric">Depth Below Ground (ft)</th><th>Observation Type</th></tr></thead>
+                                <tbody>${groundwaterRows.join('') || noGroundwater}</tbody>
+                            </table>
+                        </section>
+                        <section>
+                            <h2>Groundwater Summary by Observation Type</h2>
+                            <table>
+                                <thead><tr><th>Observation Type</th><th class="numeric">Min Depth</th><th class="numeric">Max Depth</th><th class="numeric">Average Depth</th><th class="numeric">Readings</th><th class="numeric">Borings</th></tr></thead>
+                                <tbody>${groundwaterStatsRows}</tbody>
+                            </table>
+                        </section>
+                        <p class="report-note">Values are based on data recorded in StrataScribe. Soil footage is calculated to the first recorded rock run; rock footage is the sum of recorded core run lengths. Groundwater summary statistics exclude Cave In observations.</p>
+                    </main>
+                </body>
+                </html>`;
+        }
+
+        function printClientSummaryReport() {
+            const reportWindow = window.open('', '_blank');
+            if (!reportWindow) {
+                showToast('Allow pop-ups to open the client report, then choose Print / Save as PDF.');
+                return;
+            }
+
+            reportWindow.document.open();
+            reportWindow.document.write(buildClientSummaryReportHTML());
+            reportWindow.document.close();
+            reportWindow.focus();
         }
 
         function getSummaryNumber(value) {
@@ -3806,7 +4063,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.4",
+                version: "v1.7.5",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3845,7 +4102,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.4",
+                version: "v1.7.5",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4130,7 +4387,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.4"
+                StrataScribeVersion: "v1.7.5"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
