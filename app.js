@@ -239,7 +239,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.0",
+                version: "v1.7.1",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -2385,6 +2385,12 @@
                 const lat = parseFloat(b.gpsLat);
                 const lon = parseFloat(b.gpsLon);
                 if (isNaN(lat) || isNaN(lon)) return null;
+                const groundwaterDepths = (b.gw || [])
+                    .filter(observation => observation && observation.depth !== null && observation.depth !== undefined && String(observation.depth).trim() !== "")
+                    .map(observation => String(observation.depth).trim());
+                const refusalDepth = b.refusalDepth === null || b.refusalDepth === undefined || String(b.refusalDepth).trim() === ""
+                    ? 'N/A'
+                    : String(b.refusalDepth).trim();
                 return {
                     index: idx,
                     id: b.id || `B-${String(idx + 1).padStart(2, '0')}`,
@@ -2392,10 +2398,35 @@
                     lon: lon,
                     accuracy: b.gpsAccuracy || 'N/A',
                     totalDepth: b.totalDepth || '0.0',
-                    rig: b.rig || 'N/A',
-                    isActive: idx === activeBoringIndex
+                    startDate: b.startDate || 'N/A',
+                    refusalDepth: refusalDepth,
+                    groundwaterDepths: groundwaterDepths,
+                    rig: b.rig || 'N/A'
                 };
             }).filter(Boolean).sort((a, b) => compareBoringIds(a.id, b.id));
+        }
+
+        function getBoringMapMarkerColor(item, selectedIndex) {
+            if (item.index === selectedIndex) return '#f59e0b';
+            return item.groundwaterDepths.length > 0 ? '#2563eb' : '#dc2626';
+        }
+
+        function escapeBoringMapPopupText(value) {
+            return String(value).replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function formatBoringMapSelection(item) {
+            const groundwaterDepths = item.groundwaterDepths.length > 0
+                ? `${item.groundwaterDepths.join(' ft, ')} ft`
+                : 'N/A';
+            const refusalDepth = item.refusalDepth === 'N/A' ? 'N/A' : `${item.refusalDepth} ft`;
+            return `${item.id}: ${item.lat.toFixed(6)}, ${item.lon.toFixed(6)} | Start Date: ${item.startDate} | Total Depth: ${item.totalDepth} ft | Refusal Depth: ${refusalDepth} | Groundwater Depth(s): ${groundwaterDepths} | Accuracy: ${item.accuracy}`;
         }
 
         function openProjectBoringMapModal() {
@@ -2407,6 +2438,7 @@
 
             modal.classList.remove('hidden');
             const validBorings = getValidGPSBorings();
+            let selectedBoringIndex = null;
 
             if (boringMapInstance) {
                 try { boringMapInstance.remove(); } catch (e) {}
@@ -2447,16 +2479,25 @@
                     tileLayer.addTo(boringMapInstance);
 
                     const boundsPoints = [];
+                    const mapMarkers = [];
                     validBorings.forEach(item => {
                         boundsPoints.push([item.lat, item.lon]);
                         const marker = L.circleMarker([item.lat, item.lon], {
                             radius: 9,
-                            fillColor: item.isActive ? '#f59e0b' : '#2563eb',
+                            fillColor: getBoringMapMarkerColor(item, selectedBoringIndex),
                             color: '#ffffff',
                             weight: 2.5,
                             opacity: 1,
-                            fillOpacity: 0.95
+                            fillOpacity: 0.95,
+                            bubblingMouseEvents: false
                         }).addTo(boringMapInstance);
+                        mapMarkers.push({ item, marker });
+                        marker.on('click', () => {
+                            selectedBoringIndex = item.index;
+                            mapMarkers.forEach(({ item: markerItem, marker: mapMarker }) => {
+                                mapMarker.setStyle({ fillColor: getBoringMapMarkerColor(markerItem, selectedBoringIndex) });
+                            });
+                        });
 
                         marker.bindTooltip(item.id, {
                             permanent: true,
@@ -2465,15 +2506,28 @@
                             className: 'boring-round-label'
                         });
 
+                        const groundwaterDepths = item.groundwaterDepths.length > 0
+                            ? `${item.groundwaterDepths.map(escapeBoringMapPopupText).join(' ft, ')} ft`
+                            : 'N/A';
                         marker.bindPopup(`
                             <div style="font-size:12px;line-height:1.4;">
-                                <strong>${item.id}</strong><br>
+                                <strong>${escapeBoringMapPopupText(item.id)}</strong><br>
+                                Start Date: ${escapeBoringMapPopupText(item.startDate)}<br>
+                                Total Depth: ${escapeBoringMapPopupText(item.totalDepth)} ft<br>
+                                Refusal Depth: ${item.refusalDepth === 'N/A' ? 'N/A' : `${escapeBoringMapPopupText(item.refusalDepth)} ft`}<br>
+                                Groundwater Depth(s): ${groundwaterDepths}<br>
                                 Lat: ${item.lat.toFixed(6)}<br>
                                 Lon: ${item.lon.toFixed(6)}<br>
-                                Accuracy: ${item.accuracy}<br>
-                                Total Depth: ${item.totalDepth} ft
+                                Accuracy: ${escapeBoringMapPopupText(item.accuracy)}
                             </div>
                         `);
+                    });
+
+                    boringMapInstance.on('click', () => {
+                        selectedBoringIndex = null;
+                        mapMarkers.forEach(({ item, marker }) => {
+                            marker.setStyle({ fillColor: getBoringMapMarkerColor(item, selectedBoringIndex) });
+                        });
                     });
 
                     setTimeout(() => {
@@ -2572,35 +2626,35 @@
                 return { ...item, cx, cy, r: 9 };
             });
 
-            // Draw round markers & labels
-            boringOfflineCanvasPoints.forEach(pt => {
-                ctx.beginPath();
-                ctx.arc(pt.cx, pt.cy, pt.r, 0, Math.PI * 2);
-                ctx.fillStyle = pt.isActive ? '#f59e0b' : '#2563eb';
-                ctx.fill();
-                ctx.lineWidth = 2.5;
-                ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
-                ctx.stroke();
+            let selectedIndex = null;
+            const drawMarkers = () => {
+                boringOfflineCanvasPoints.forEach(pt => {
+                    ctx.beginPath();
+                    ctx.arc(pt.cx, pt.cy, pt.r, 0, Math.PI * 2);
+                    ctx.fillStyle = getBoringMapMarkerColor(pt, selectedIndex);
+                    ctx.fill();
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+                    ctx.stroke();
 
-                ctx.font = 'bold 12px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
-                ctx.fillText(pt.id, pt.cx, pt.cy - 14);
-            });
+                    ctx.font = 'bold 12px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+                    ctx.fillText(pt.id, pt.cx, pt.cy - 14);
+                });
+            };
+            drawMarkers();
 
-            if (selLabel && boringOfflineCanvasPoints.length > 0) {
-                const activePt = boringOfflineCanvasPoints.find(p => p.isActive) || boringOfflineCanvasPoints[0];
-                selLabel.textContent = `${activePt.id}: ${activePt.lat.toFixed(6)}, ${activePt.lon.toFixed(6)} (${activePt.accuracy})`;
-            }
+            if (selLabel) selLabel.textContent = '';
 
             canvas.onclick = (evt) => {
                 const cRect = canvas.getBoundingClientRect();
                 const clickX = evt.clientX - cRect.left;
                 const clickY = evt.clientY - cRect.top;
                 const hit = boringOfflineCanvasPoints.find(p => Math.hypot(clickX - p.cx, clickY - p.cy) <= 16);
-                if (hit && selLabel) {
-                    selLabel.textContent = `${hit.id}: ${hit.lat.toFixed(6)}, ${hit.lon.toFixed(6)} | Accuracy: ${hit.accuracy} | Depth: ${hit.totalDepth} ft`;
-                }
+                selectedIndex = hit ? hit.index : null;
+                drawMarkers();
+                if (selLabel) selLabel.textContent = hit ? formatBoringMapSelection(hit) : '';
             };
         }
 
@@ -3637,7 +3691,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.0",
+                version: "v1.7.1",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3676,7 +3730,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.0",
+                version: "v1.7.1",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3959,7 +4013,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.0"
+                StrataScribeVersion: "v1.7.1"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
