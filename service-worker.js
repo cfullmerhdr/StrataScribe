@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strata-scribe-v1.7.1-tutorial';
+const CACHE_NAME = 'strata-scribe-v1.7.2-tutorial';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
