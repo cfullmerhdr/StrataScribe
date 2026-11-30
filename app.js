@@ -239,7 +239,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.2",
+                version: "v1.7.3",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -602,11 +602,13 @@
             const btn = document.getElementById('getGpsBtn');
             const latitudeInput = document.getElementById('gpsLat');
             const longitudeInput = document.getElementById('gpsLon');
+            const accuracyInput = document.getElementById('gpsAccuracy');
 
             if (toggle) toggle.checked = isLocked;
             if (btn) btn.disabled = isLocked;
             if (latitudeInput) latitudeInput.readOnly = isLocked;
             if (longitudeInput) longitudeInput.readOnly = isLocked;
+            if (accuracyInput) accuracyInput.readOnly = isLocked;
             if (label) {
                 if (isLocked) {
                     label.className = "ms-2 text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center space-x-1";
@@ -651,6 +653,23 @@
             }
 
             cur[field] = coordinate;
+            cur.gpsAccuracy = "N/A";
+            document.getElementById('gpsAccuracy').value = cur.gpsAccuracy;
+            markUnsaved();
+            saveLocal();
+        }
+
+        function updateActiveBoringGPSAccuracy(value) {
+            const cur = borings[activeBoringIndex];
+            const input = document.getElementById('gpsAccuracy');
+            if (!cur || !input) return;
+            if (cur.gpsLocked) {
+                input.value = cur.gpsAccuracy || "";
+                showToast("Unlock GPS coordinates before editing.");
+                return;
+            }
+
+            cur.gpsAccuracy = String(value || "").trim();
             markUnsaved();
             saveLocal();
         }
@@ -3787,7 +3806,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.2",
+                version: "v1.7.3",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3826,7 +3845,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.2",
+                version: "v1.7.3",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4111,7 +4130,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.2"
+                StrataScribeVersion: "v1.7.3"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
