@@ -836,6 +836,67 @@
             saveLocal();
         }
 
+        function parseMilitaryDate(value) {
+            const text = String(value || "").trim().toUpperCase();
+            if (!text) return "";
+
+            let year;
+            let month;
+            let day;
+            const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            const displayMatch = text.match(/^(\d{1,2})\s+([A-Z]{3})\s+(\d{2}|\d{4})$/);
+            if (isoMatch) {
+                year = Number(isoMatch[1]);
+                month = Number(isoMatch[2]);
+                day = Number(isoMatch[3]);
+            } else if (displayMatch) {
+                day = Number(displayMatch[1]);
+                month = monthNames.indexOf(displayMatch[2]) + 1;
+                year = Number(displayMatch[3]);
+                if (displayMatch[3].length === 2) year += year < 50 ? 2000 : 1900;
+            } else {
+                return null;
+            }
+
+            if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+            const date = new Date(0);
+            date.setUTCHours(0, 0, 0, 0);
+            date.setUTCFullYear(year, month - 1, day);
+            if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+            return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+
+        function formatMilitaryDate(value) {
+            const isoDate = parseMilitaryDate(value);
+            if (!isoDate) return "";
+            const [, year, month, day] = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return `${day} ${monthNames[Number(month) - 1]} ${year.slice(-2)}`;
+        }
+
+        function updateActiveBoringDateFromText(field, input) {
+            const isoDate = parseMilitaryDate(input.value);
+            if (isoDate === null) {
+                input.value = formatMilitaryDate(document.getElementById(field).value);
+                showToast("Enter date as DD MMM YY, for example 03 JUL 21.");
+                return;
+            }
+
+            input.value = formatMilitaryDate(isoDate);
+            document.getElementById(field).value = isoDate;
+            updateActiveBoringHeader(field, isoDate);
+        }
+
+        function updateActiveBoringDateFromPicker(field, value) {
+            document.getElementById(`${field}Display`).value = formatMilitaryDate(value);
+            updateActiveBoringHeader(field, value);
+        }
+
+        function openBoringDatePicker(field) {
+            const picker = document.getElementById(field);
+            if (typeof picker.showPicker === 'function') picker.showPicker();
+            else picker.click();
+        }
+
         function addDrillingMethod() {
             const picker = document.getElementById('drillMethodPicker');
             const val = picker.value;
@@ -914,7 +975,9 @@
             document.getElementById('refusalType').value = cur.refusalType || "None";
             document.getElementById('refusalDepth').value = cur.refusalDepth || "";
             document.getElementById('startDate').value = cur.startDate || "";
+            document.getElementById('startDateDisplay').value = formatMilitaryDate(cur.startDate);
             document.getElementById('endDate').value = cur.endDate || "";
+            document.getElementById('endDateDisplay').value = formatMilitaryDate(cur.endDate);
 
             renderDrillingBadges();
 
@@ -1185,6 +1248,7 @@
             
             curSamples.push({
                 whole: nextWhole, dec: nextDecimal, type: defaultType, length: defaultLength,
+                createdAt: new Date().toISOString(),
                 b1: "", b2: "", b3: "", rec: defaultType === "BULK" ? String(Number.parseFloat(defaultLength)) : "",
                 uscs: last ? last.uscs : "", gradation: last ? last.gradation : "", major: last ? last.major : "", minor: last ? last.minor : "", 
                 moisture: last ? last.moisture : "", shade: "", colors: last && last.colors ? [...last.colors] : [], 
@@ -2069,6 +2133,7 @@
 
             let newRockRun = {
                 whole: wholePart, dec: decPart, runLength: "5.0",
+                createdAt: new Date().toISOString(),
                 recWhole: 0, recFrac: "0/8", recovery: "",
                 rqdWhole: 0, rqdFrac: "0/8", rqd: "",
                 rockType: "", shade: "", colors: [], weathering: [], grainSize: [], grainShape: [], strength: [],
@@ -3843,11 +3908,13 @@
             const surfaceDefaults = { thickness: "", type: "Asphalt", remarks: "" };
             const sampleDefaults = {
                 whole: 0, dec: "0.0", type: "SS", length: "18\"", b1: "", b2: "", b3: "", rec: "",
+                createdAt: "",
                 uscs: "", gradation: "", major: "", minor: "", moisture: "", shade: "", colors: [], pocketPen: "",
                 origin: "", mottling: "", descriptors: [], remarks: ""
             };
             const rockDefaults = {
                 whole: 0, dec: "0.0", runLength: "5.0", recWhole: 0, recFrac: "0/8", recovery: "",
+                createdAt: "",
                 rqdWhole: 0, rqdFrac: "0/8", rqd: "", rockType: "", shade: "", colors: [], weathering: [],
                 grainSize: [], grainShape: [], strength: [], bedding: [], jointType: "", jointSpacing: "",
                 jointPersistence: "", jointRoughness: "", jointGeometry: "", jointAperture: "", jointFilling: "",
@@ -3884,7 +3951,7 @@
                 );
                 normalized.samples = normalizeImportedRecords(
                     boring.samples, sampleDefaults,
-                    ["type", "length", "b1", "b2", "b3", "rec", "uscs", "gradation", "major", "minor", "moisture", "shade", "origin", "mottling", "remarks", "pocketPen"],
+                    ["type", "length", "b1", "b2", "b3", "rec", "createdAt", "uscs", "gradation", "major", "minor", "moisture", "shade", "origin", "mottling", "remarks", "pocketPen"],
                     ["colors", "descriptors"], [], true
                 );
                 if (normalized.samples) {
@@ -3901,7 +3968,7 @@
                 }
                 normalized.rockSamples = normalizeImportedRecords(
                     boring.rockSamples, rockDefaults,
-                    ["runLength", "recWhole", "recFrac", "recovery", "rqdWhole", "rqdFrac", "rqd", "rockType", "shade", "jointType", "jointSpacing", "jointPersistence", "jointRoughness", "jointGeometry", "jointAperture", "jointFilling", "gwCondition", "natFractures", "remarks"],
+                    ["runLength", "createdAt", "recWhole", "recFrac", "recovery", "rqdWhole", "rqdFrac", "rqd", "rockType", "shade", "jointType", "jointSpacing", "jointPersistence", "jointRoughness", "jointGeometry", "jointAperture", "jointFilling", "gwCondition", "natFractures", "remarks"],
                     ["colors", "descriptors"], ["weathering", "grainSize", "grainShape", "strength", "bedding"], true
                 );
                 if (normalized.rockSamples) {
@@ -4093,7 +4160,8 @@
                         Mottling: s.mottling || "",
                         Descriptors: Array.isArray(s.descriptors) ? s.descriptors.join(", ") : "",
                         AutoDescription: buildSoilDescription(s, { ...s, density: densityConsistency }),
-                        Remarks: s.remarks || ""
+                        Remarks: s.remarks || "",
+                        CreatedAt: s.createdAt || ""
                     });
                 });
                 (b.rockSamples || []).forEach(r => {
@@ -4130,7 +4198,8 @@
                         RQDIn: formatInchesDisplayString(r.rqdWhole, r.rqdFrac),
                         AutoDescription: buildRockDescription(r),
                         Anomalies: formatRockAnomaliesForExcel(r.anomalies),
-                        Remarks: r.remarks || ""
+                        Remarks: r.remarks || "",
+                        CreatedAt: r.createdAt || ""
                     });
                 });
             });
@@ -4168,12 +4237,12 @@
                 },
                 {
                     name: "SoilSamples",
-                    headers: ["BoringID", "DepthFt", "SampleType", "SampleLengthIn", "Blow1", "Blow2", "Blow3", "NValue", "RecoveryIn", "PocketPenTsf", "USCS", "Gradation", "MajorModifier", "MinorModifier", "Moisture", "DensityConsistency", "Origin", "Shade", "Colors", "Mottling", "Descriptors", "AutoDescription", "Remarks"],
+                    headers: ["BoringID", "DepthFt", "SampleType", "SampleLengthIn", "Blow1", "Blow2", "Blow3", "NValue", "RecoveryIn", "PocketPenTsf", "USCS", "Gradation", "MajorModifier", "MinorModifier", "Moisture", "DensityConsistency", "Origin", "Shade", "Colors", "Mottling", "Descriptors", "AutoDescription", "Remarks", "CreatedAt"],
                     rows: soilSampleRows
                 },
                 {
                     name: "RockRuns",
-                    headers: ["BoringID", "TopDepthFt", "BottomDepthFt", "RunLengthFt", "RockType", "Shade", "Weathering", "GrainSize", "GrainShape", "Strength", "Bedding", "JointType", "JointSpacing", "JointPersistence", "JointRoughness", "JointGeometry", "JointAperture", "JointFilling", "GroundwaterCondition", "NaturalFracturesPerFt", "Descriptors", "RecoveryFt", "RecoveryIn", "RQDFt", "RQDIn", "AutoDescription", "Anomalies", "Remarks"],
+                    headers: ["BoringID", "TopDepthFt", "BottomDepthFt", "RunLengthFt", "RockType", "Shade", "Weathering", "GrainSize", "GrainShape", "Strength", "Bedding", "JointType", "JointSpacing", "JointPersistence", "JointRoughness", "JointGeometry", "JointAperture", "JointFilling", "GroundwaterCondition", "NaturalFracturesPerFt", "Descriptors", "RecoveryFt", "RecoveryIn", "RQDFt", "RQDIn", "AutoDescription", "Anomalies", "Remarks", "CreatedAt"],
                     rows: rockRunRows
                 }
             ];

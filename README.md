@@ -11,9 +11,11 @@ Built for field use on phones, tablets, and desktops, Strata Scribe supports off
 - Groundwater observations and profile visualization
 - Surface condition logging
 - Recovery and RQD tracking
+- Start and end dates displayed in DD MMM YY format with calendar pickers
+- Soil and rock row creation timestamps included in JSON backups and Excel exports
 - Automatic IndexedDB project storage
 - JSON project backup and restore
-- Structured CSV exports
+- Multi-sheet Excel project exports
 - Multi-boring profile comparison tools
 - Project summary figures and drilling statistics
 - Installable PWA for Android, iOS, Windows, and macOS
