@@ -239,7 +239,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.1",
+                version: "v1.7.2",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -600,9 +600,13 @@
             const toggle = document.getElementById('gpsLockToggle');
             const label = document.getElementById('gpsLockLabel');
             const btn = document.getElementById('getGpsBtn');
+            const latitudeInput = document.getElementById('gpsLat');
+            const longitudeInput = document.getElementById('gpsLon');
 
             if (toggle) toggle.checked = isLocked;
             if (btn) btn.disabled = isLocked;
+            if (latitudeInput) latitudeInput.readOnly = isLocked;
+            if (longitudeInput) longitudeInput.readOnly = isLocked;
             if (label) {
                 if (isLocked) {
                     label.className = "ms-2 text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center space-x-1";
@@ -623,6 +627,32 @@
             markUnsaved();
             saveLocal();
             showToast(cur.gpsLocked ? "GPS location locked." : "GPS location unlocked.");
+        }
+
+        function updateActiveBoringGPSCoordinate(field, value) {
+            const cur = borings[activeBoringIndex];
+            const input = document.getElementById(field);
+            if (!cur || !input || !['gpsLat', 'gpsLon'].includes(field)) return;
+            if (cur.gpsLocked) {
+                input.value = cur[field] || "";
+                showToast("Unlock GPS coordinates before editing.");
+                return;
+            }
+
+            const coordinate = String(value || "").trim();
+            if (coordinate !== "") {
+                const numericValue = Number(coordinate);
+                const limit = field === 'gpsLat' ? 90 : 180;
+                if (!Number.isFinite(numericValue) || numericValue < -limit || numericValue > limit) {
+                    input.value = cur[field] || "";
+                    showToast(`Enter a valid ${field === 'gpsLat' ? 'latitude (-90 to 90)' : 'longitude (-180 to 180)'}.`);
+                    return;
+                }
+            }
+
+            cur[field] = coordinate;
+            markUnsaved();
+            saveLocal();
         }
 
         function getBoringGPS() {
@@ -2491,7 +2521,8 @@
                 ? `${item.groundwaterDepths.join(' ft, ')} ft`
                 : 'N/A';
             const refusalDepth = item.refusalDepth === 'N/A' ? 'N/A' : `${item.refusalDepth} ft`;
-            return `${item.id}: ${item.lat.toFixed(6)}, ${item.lon.toFixed(6)} | Start Date: ${item.startDate} | Total Depth: ${item.totalDepth} ft | Refusal Depth: ${refusalDepth} | Groundwater Depth(s): ${groundwaterDepths} | Accuracy: ${item.accuracy}`;
+            const startDate = formatMilitaryDate(item.startDate) || item.startDate;
+            return `${item.id}: ${item.lat.toFixed(6)}, ${item.lon.toFixed(6)} | Start Date: ${startDate} | Total Depth: ${item.totalDepth} ft | Refusal Depth: ${refusalDepth} | Groundwater Depth(s): ${groundwaterDepths} | Accuracy: ${item.accuracy}`;
         }
 
         function openProjectBoringMapModal() {
@@ -2577,7 +2608,7 @@
                         marker.bindPopup(`
                             <div style="font-size:12px;line-height:1.4;">
                                 <strong>${escapeBoringMapPopupText(item.id)}</strong><br>
-                                Start Date: ${escapeBoringMapPopupText(item.startDate)}<br>
+                                Start Date: ${escapeBoringMapPopupText(formatMilitaryDate(item.startDate) || item.startDate)}<br>
                                 Total Depth: ${escapeBoringMapPopupText(item.totalDepth)} ft<br>
                                 Refusal Depth: ${item.refusalDepth === 'N/A' ? 'N/A' : `${escapeBoringMapPopupText(item.refusalDepth)} ft`}<br>
                                 Groundwater Depth(s): ${groundwaterDepths}<br>
@@ -3756,7 +3787,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.1",
+                version: "v1.7.2",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -3795,7 +3826,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.1",
+                version: "v1.7.2",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4080,7 +4111,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.1"
+                StrataScribeVersion: "v1.7.2"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
@@ -4101,8 +4132,8 @@
                 GPSSource: b.gpsSource || "",
                 GPSLocked: !!b.gpsLocked,
                 DrillingMethods: Array.isArray(b.methods) ? b.methods.join(", ") : "",
-                StartDate: b.startDate || "",
-                EndDate: b.endDate || "",
+                StartDate: formatMilitaryDate(b.startDate) || "",
+                EndDate: formatMilitaryDate(b.endDate) || "",
                 AdditionalNotes: b.additionalNotes || ""
             }));
 
