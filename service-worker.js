@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strata-scribe-v1.7.5-report';
+const CACHE_NAME = 'strata-scribe-v1.7.6-gps-source';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
