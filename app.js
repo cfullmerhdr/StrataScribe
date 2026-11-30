@@ -239,7 +239,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.5",
+                version: "v1.7.6",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -652,7 +652,10 @@
                 }
             }
 
-            cur[field] = coordinate;
+            if (coordinate !== String(cur[field] || "").trim()) {
+                cur[field] = coordinate;
+                cur.gpsSource = "";
+            }
             cur.gpsAccuracy = "N/A";
             document.getElementById('gpsAccuracy').value = cur.gpsAccuracy;
             markUnsaved();
@@ -4063,7 +4066,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.5",
+                version: "v1.7.6",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4102,7 +4105,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.5",
+                version: "v1.7.6",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4387,7 +4390,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.5"
+                StrataScribeVersion: "v1.7.6"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
