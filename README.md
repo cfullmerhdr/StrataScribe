@@ -1,6 +1,6 @@
 # StrataScribe
 
-Current application version: **v1.7.9**.
+Current application version: **v1.7.10**.
 
 A Progressive Web App (PWA) for geotechnical field logging of borings, soil samples, rock cores, groundwater observations, GPS locations, and drilling activities.
 
@@ -24,6 +24,7 @@ Built for field use on phones, tablets, and desktops, Strata Scribe supports off
 - Multi-boring profile comparison tools
 - Project summary figures and drilling statistics
 - Installable PWA for Android, iOS, Windows, and macOS
+- Consistent, responsive typography sized for comfortable reading on phones, tablets, and desktops
 
 Designed to reduce paperwork, improve data consistency, and simplify geotechnical field documentation.
 
