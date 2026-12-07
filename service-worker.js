@@ -1,8 +1,11 @@
-const CACHE_NAME = 'strata-scribe-v1.7.6-gps-source';
+const CACHE_NAME = 'strata-scribe-v1.7.9-accessibility';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
+  './lithology.js',
+  './openground-unit-mappings.js',
+  './openground.js',
   './hdr_logo_forms_white.png',
   './manifest.json',
   './icon-192.png',

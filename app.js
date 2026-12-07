@@ -166,7 +166,16 @@
 
         function toggleToolsMenu() {
             const menu = document.getElementById('toolsDropdownMenu');
-            if (menu) menu.classList.toggle('hidden');
+            const button = document.getElementById('toolsMenuButton');
+            if (!menu) return;
+            const opening = menu.classList.contains('hidden');
+            menu.classList.toggle('hidden');
+            if (button) button.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) {
+                menu.querySelectorAll('button').forEach(item => item.setAttribute('role', 'menuitem'));
+                const firstItem = menu.querySelector('[role="menuitem"], button');
+                if (firstItem) firstItem.focus();
+            }
         }
 
         function isTutorialDismissed() {
@@ -211,13 +220,65 @@
 
         function closeToolsMenu() {
             const menu = document.getElementById('toolsDropdownMenu');
+            const button = document.getElementById('toolsMenuButton');
             if (menu) menu.classList.add('hidden');
+            if (button) button.setAttribute('aria-expanded', 'false');
         }
 
         window.addEventListener('click', (e) => {
             const container = document.getElementById('toolsDropdownContainer');
             if (container && !container.contains(e.target)) {
                 closeToolsMenu();
+            }
+        });
+
+        const modalCloseFunctions = {
+            rockAnomalyRemarkModal: closeRockAnomalyRemarkEditor,
+            rockAnomalyModal: closeRockAnomalyModal,
+            remarksEditorModal: closeRemarksEditor,
+            soilPropsModal: closeSoilPropsModal,
+            rockPropsModal: closeRockPropsModal,
+            projectBoringProfilesModal: closeProjectBoringProfilesModal,
+            summaryFiguresModal: closeSummaryFiguresModal,
+            projectBoringMapModal: closeProjectBoringMapModal,
+            tutorialModal: closeTutorialModal
+        };
+
+        document.addEventListener('keydown', (event) => {
+            const openDialogs = Array.from(document.querySelectorAll('[role="dialog"]'))
+                .filter(dialog => !dialog.classList.contains('hidden'));
+            const identifiedDialogs = openDialogs.filter(candidate => candidate.id);
+            const dialog = identifiedDialogs[identifiedDialogs.length - 1];
+
+            if (!dialog) {
+                const menu = document.getElementById('toolsDropdownMenu');
+                if (event.key === 'Escape' && menu && !menu.classList.contains('hidden')) {
+                    closeToolsMenu();
+                    document.getElementById('toolsMenuButton')?.focus();
+                }
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                const closeFunction = modalCloseFunctions[dialog.id];
+                if (typeof closeFunction === 'function') closeFunction();
+                return;
+            }
+
+            if (event.key !== 'Tab') return;
+            const focusable = Array.from(dialog.querySelectorAll(
+                'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+            )).filter(element => !element.hidden && element.offsetParent !== null);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
             }
         });
 
@@ -239,7 +300,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.6",
+                version: "v1.7.9",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -460,7 +521,7 @@
             } else {
                 if (n < 2) return "VERY SOFT";
                 if (n < 4) return "SOFT";
-                if (n < 8) return "FIRM";
+                if (n < 8) return "MEDIUM STIFF";
                 if (n < 15) return "STIFF";
                 if (n < 30) return "VERY STIFF";
                 return "HARD";
@@ -983,7 +1044,7 @@
             container.innerHTML = curMethods.map(m => `
                 <span class="inline-flex items-center bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
                     ${m}
-                    <button type="button" onclick="removeDrillingMethod('${m}')" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
+                    <button type="button" aria-label="Remove drilling method ${m}" onclick="removeDrillingMethod('${m}')" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
                 </span>
             `).join('');
         }
@@ -1083,23 +1144,23 @@
 
                 tr.innerHTML = `
                     <td class="py-2.5 px-3">
-                        <input type="number" step="0.5" value="${sc.thickness || ''}" oninput="updateSurfaceCondition(${idx}, 'thickness', this.value)" placeholder="inches" class="table-input font-bold text-amber-600 text-center">
+                        <input type="number" aria-label="Surface condition ${idx + 1} thickness in inches" step="0.5" value="${sc.thickness || ''}" oninput="updateSurfaceCondition(${idx}, 'thickness', this.value)" placeholder="inches" class="table-input font-bold text-amber-600 text-center">
                     </td>
                     <td class="py-2.5 px-3 space-y-1">
-                        <select onchange="onSurfaceConditionTypeChange(${idx}, this.value)" class="table-select font-bold">${typeOptionsHtml}</select>
-                        <input type="text" id="customTypeInput_${idx}" value="${isCustomType ? sc.type : ''}" oninput="updateSurfaceCondition(${idx}, 'type', this.value)" placeholder="Specify custom type..." class="table-input text-xs ${isCustomType ? '' : 'hidden'} mt-1">
+                        <select aria-label="Surface condition ${idx + 1} type" onchange="onSurfaceConditionTypeChange(${idx}, this.value)" class="table-select font-bold">${typeOptionsHtml}</select>
+                        <input type="text" aria-label="Surface condition ${idx + 1} custom type" id="customTypeInput_${idx}" value="${isCustomType ? sc.type : ''}" oninput="updateSurfaceCondition(${idx}, 'type', this.value)" placeholder="Specify custom type..." class="table-input text-xs ${isCustomType ? '' : 'hidden'} mt-1">
                     </td>
                     <td class="py-2.5 px-3">
-                        <input type="text" value="${sc.remarks || ''}" oninput="updateSurfaceCondition(${idx}, 'remarks', this.value)" placeholder="Remarks..." class="table-input">
+                        <input type="text" aria-label="Surface condition ${idx + 1} remarks" value="${sc.remarks || ''}" oninput="updateSurfaceCondition(${idx}, 'remarks', this.value)" placeholder="Remarks..." class="table-input">
                     </td>
                     <td class="py-2.5 px-3 text-center">
                         <div class="flex items-center justify-center space-x-1">
-                            <button onclick="moveSurfaceCondition(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 disabled:opacity-30" title="Move Up"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
-                            <button onclick="moveSurfaceCondition(${idx}, 1)" ${idx === activeBoring.surfaceConditions.length - 1 ? 'disabled' : ''} class="p-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 disabled:opacity-30" title="Move Down"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" aria-label="Move surface condition ${idx + 1} up" onclick="moveSurfaceCondition(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 disabled:opacity-30" title="Move Up"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" aria-label="Move surface condition ${idx + 1} down" onclick="moveSurfaceCondition(${idx}, 1)" ${idx === activeBoring.surfaceConditions.length - 1 ? 'disabled' : ''} class="p-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 disabled:opacity-30" title="Move Down"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>
                         </div>
                     </td>
                     <td class="py-2.5 px-3 text-center">
-                        <button onclick="deleteSurfaceCondition(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        <button type="button" aria-label="Delete surface condition ${idx + 1}" onclick="deleteSurfaceCondition(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -1201,23 +1262,24 @@
                 tr.innerHTML = `
                     <td class="py-2.5 px-3">
                         <div class="flex space-x-1">
-                            <select onchange="updateSoilRow(${idx}, 'whole', this.value)" class="table-select font-bold w-18">${wholeOpts}</select>
-                            <select onchange="updateSoilRow(${idx}, 'dec', this.value)" class="table-select w-16">${decOpts}</select>
+                            <select aria-label="Soil sample ${idx + 1} top depth whole feet" onchange="updateSoilRow(${idx}, 'whole', this.value)" class="table-select font-bold w-18">${wholeOpts}</select>
+                            <select aria-label="Soil sample ${idx + 1} top depth decimal feet" onchange="updateSoilRow(${idx}, 'dec', this.value)" class="table-select w-16">${decOpts}</select>
                         </div>
                     </td>
                     <td class="py-2.5 px-3">
-                        <select onchange="onSampleTypeChange(${idx}, this.value)" class="table-select font-bold">${typeOpts}</select>
+                        <select aria-label="Soil sample ${idx + 1} sample type" onchange="onSampleTypeChange(${idx}, this.value)" class="table-select font-bold">${typeOpts}</select>
                     </td>
                     <td class="py-2.5 px-3">
-                        <input type="text" value="${s.length || '18\"'}" oninput="updateSoilRow(${idx}, 'length', this.value)" class="table-input font-semibold text-amber-600 dark:text-amber-400 text-center" placeholder="e.g. 18&quot;">
+                        <input type="text" aria-label="Soil sample ${idx + 1} length in inches" value="${s.length || '18\"'}" oninput="updateSoilRow(${idx}, 'length', this.value)" class="table-input font-semibold text-amber-600 dark:text-amber-400 text-center" placeholder="e.g. 18&quot;">
                     </td>
-                    <td class="py-2.5 px-3"><select onchange="updateSoilRow(${idx}, 'b1', this.value)" class="table-select">${b1Opts}</select></td>
-                    <td class="py-2.5 px-3"><select onchange="updateSoilRow(${idx}, 'b2', this.value)" class="table-select">${b2Opts}</select></td>
-                    <td class="py-2.5 px-3"><select onchange="updateSoilRow(${idx}, 'b3', this.value)" class="table-select">${b3Opts}</select></td>
+                    <td class="py-2.5 px-3"><select aria-label="Soil sample ${idx + 1} blow count 1" onchange="updateSoilRow(${idx}, 'b1', this.value)" class="table-select">${b1Opts}</select></td>
+                    <td class="py-2.5 px-3"><select aria-label="Soil sample ${idx + 1} blow count 2" onchange="updateSoilRow(${idx}, 'b2', this.value)" class="table-select">${b2Opts}</select></td>
+                    <td class="py-2.5 px-3"><select aria-label="Soil sample ${idx + 1} blow count 3" onchange="updateSoilRow(${idx}, 'b3', this.value)" class="table-select">${b3Opts}</select></td>
                     <td class="py-2.5 px-3 text-center font-extrabold text-amber-600 dark:text-amber-400 text-sm">${nVal}</td>
                     <td class="py-2.5 px-3">
                         <select
                             id="soilRecovery_${idx}"
+                            aria-label="Soil sample ${idx + 1} recovery in inches"
                             onchange="updateSoilRow(${idx}, 'rec', this.value)"
                             class="table-select text-center">
                             <option value=""></option>
@@ -1225,18 +1287,18 @@
                         </select>
                     </td>
                     <td class="py-2.5 px-3">
-                        <button onclick="openSoilPropsModal(${idx})" class="w-full table-input text-left whitespace-normal break-words bg-amber-500/10 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center justify-between px-3 py-2 min-h-[36px]">
+                        <button type="button" aria-label="Edit soil sample ${idx + 1} properties" onclick="openSoilPropsModal(${idx})" class="w-full table-input text-left whitespace-normal break-words bg-amber-500/10 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center justify-between px-3 py-2 min-h-[36px]">
                             <span class="flex-1 pr-2">${soilSummary}</span>
                             <i data-lucide="edit-3" class="w-3.5 h-3.5 flex-shrink-0"></i>
                         </button>
                     </td>
                     <td class="py-2.5 px-3">
-                        <button id="remarksButton_soil_${idx}" type="button" onclick="openRemarksEditor('soil', ${idx}, this)" class="w-full table-input text-left text-xs font-semibold flex items-center space-x-2">
+                        <button id="remarksButton_soil_${idx}" type="button" aria-label="Edit soil sample ${idx + 1} remarks" onclick="openRemarksEditor('soil', ${idx}, this)" class="w-full table-input text-left text-xs font-semibold flex items-center space-x-2">
                             <i data-lucide="message-square-text" class="w-3.5 h-3.5 flex-shrink-0"></i>
                             <span data-remarks-label>${String(s.remarks || '').trim() ? 'Has Notes' : 'Add Remarks'}</span>
                         </button>
                     </td>
-                    <td class="py-2.5 px-3 text-center"><button onclick="deleteSoilRow(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+                    <td class="py-2.5 px-3 text-center"><button type="button" aria-label="Delete soil sample ${idx + 1}" onclick="deleteSoilRow(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1332,7 +1394,7 @@
                     ? "bg-amber-500 text-slate-950 font-bold border-amber-600 shadow-sm" 
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 font-medium";
                 const escapedOpt = opt.replace(/"/g, '&quot;').replace(/'/g, "&#39;");
-                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
+                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
             }).join('');
         }
 
@@ -1349,7 +1411,7 @@
                     ? "bg-amber-500 text-slate-950 font-bold border-amber-600 shadow-sm" 
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 font-medium";
                 const escapedOpt = opt.replace(/"/g, '&quot;').replace(/'/g, "&#39;");
-                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
+                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
             }).join('');
         }
 
@@ -1541,7 +1603,7 @@
             container.innerHTML = colorsList.map((c, i) => `
                 <span class="inline-flex items-center bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
                     ${i+1}. ${c}
-                    <button type="button" onclick="removeSoilColor(${i})" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
+                    <button type="button" aria-label="Remove soil color ${c}" onclick="removeSoilColor(${i})" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
                 </span>
             `).join('');
         }
@@ -1677,49 +1739,49 @@
                 tr.innerHTML = `
                     <td class="py-2.5 px-3">
                         <div class="flex space-x-1">
-                            <select onchange="updateRockTopDepth(${idx}, 'whole', this.value)" class="table-select font-bold w-18">${wholeOpts}</select>
-                            <select onchange="updateRockTopDepth(${idx}, 'dec', this.value)" class="table-select w-16">${decOpts}</select>
+                            <select aria-label="Rock core run ${idx + 1} top depth whole feet" onchange="updateRockTopDepth(${idx}, 'whole', this.value)" class="table-select font-bold w-18">${wholeOpts}</select>
+                            <select aria-label="Rock core run ${idx + 1} top depth decimal feet" onchange="updateRockTopDepth(${idx}, 'dec', this.value)" class="table-select w-16">${decOpts}</select>
                         </div>
                     </td>
                     <td class="py-2.5 px-3">
-                        <input type="number" step="0.1" value="${r.runLength || '5.0'}" oninput="updateRockRow(${idx}, 'runLength', this.value)" class="table-input font-bold text-amber-600 text-center">
+                        <input type="number" aria-label="Rock core run ${idx + 1} length in feet" step="0.1" value="${r.runLength || '5.0'}" oninput="updateRockRow(${idx}, 'runLength', this.value)" class="table-input font-bold text-amber-600 text-center">
                     </td>
                     <td class="py-2.5 px-3 text-center font-extrabold text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded">
                         ${bottomDepth}'
                     </td>
                     <td class="py-2.5 px-3">
                         <div class="flex space-x-1 items-center">
-                            <select id="rock_rec_whole_${idx}" onchange="onRockInchOrFracChange(${idx}, 'rec')" class="table-select text-xs w-20 font-bold">${recWholeOpts}</select>
-                            <select id="rock_rec_frac_${idx}" onchange="onRockInchOrFracChange(${idx}, 'rec')" class="table-select text-xs w-16 font-semibold">${recFracOpts}</select>
-                            <input type="number" step="0.05" id="rock_rec_ft_${idx}" value="${r.recovery || ''}" oninput="onRockFtChange(${idx}, 'rec', this.value)" placeholder="ft" class="table-input text-center text-xs font-bold w-16">
+                            <select id="rock_rec_whole_${idx}" aria-label="Rock core run ${idx + 1} recovery whole inches" onchange="onRockInchOrFracChange(${idx}, 'rec')" class="table-select text-xs w-20 font-bold">${recWholeOpts}</select>
+                            <select id="rock_rec_frac_${idx}" aria-label="Rock core run ${idx + 1} recovery fraction inches" onchange="onRockInchOrFracChange(${idx}, 'rec')" class="table-select text-xs w-16 font-semibold">${recFracOpts}</select>
+                            <input type="number" aria-label="Rock core run ${idx + 1} recovery in feet" step="0.05" id="rock_rec_ft_${idx}" value="${r.recovery || ''}" oninput="onRockFtChange(${idx}, 'rec', this.value)" placeholder="ft" class="table-input text-center text-xs font-bold w-16">
                         </div>
                     </td>
                     <td class="py-2.5 px-3">
                         <div class="flex space-x-1 items-center">
-                            <select id="rock_rqd_whole_${idx}" onchange="onRockInchOrFracChange(${idx}, 'rqd')" class="table-select text-xs w-20 font-bold">${rqdWholeOpts}</select>
-                            <select id="rock_rqd_frac_${idx}" onchange="onRockInchOrFracChange(${idx}, 'rqd')" class="table-select text-xs w-16 font-semibold">${rqdFracOpts}</select>
-                            <input type="number" step="0.05" id="rock_rqd_ft_${idx}" value="${r.rqd || ''}" oninput="onRockFtChange(${idx}, 'rqd', this.value)" placeholder="ft" class="table-input text-center text-xs font-bold w-16">
+                            <select id="rock_rqd_whole_${idx}" aria-label="Rock core run ${idx + 1} RQD whole inches" onchange="onRockInchOrFracChange(${idx}, 'rqd')" class="table-select text-xs w-20 font-bold">${rqdWholeOpts}</select>
+                            <select id="rock_rqd_frac_${idx}" aria-label="Rock core run ${idx + 1} RQD fraction inches" onchange="onRockInchOrFracChange(${idx}, 'rqd')" class="table-select text-xs w-16 font-semibold">${rqdFracOpts}</select>
+                            <input type="number" aria-label="Rock core run ${idx + 1} RQD in feet" step="0.05" id="rock_rqd_ft_${idx}" value="${r.rqd || ''}" oninput="onRockFtChange(${idx}, 'rqd', this.value)" placeholder="ft" class="table-input text-center text-xs font-bold w-16">
                         </div>
                     </td>
                     <td class="py-2.5 px-3">
-                        <button onclick="openRockPropsModal(${idx})" class="w-full table-input text-left whitespace-normal break-words bg-amber-500/10 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center justify-between px-3 py-2 min-h-[36px]">
+                        <button type="button" aria-label="Edit rock core run ${idx + 1} properties" onclick="openRockPropsModal(${idx})" class="w-full table-input text-left whitespace-normal break-words bg-amber-500/10 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30 hover:bg-amber-500/25 transition flex items-center justify-between px-3 py-2 min-h-[36px]">
                             <span class="flex-1 pr-2">${rockSummary}</span>
                             <i data-lucide="edit-3" class="w-3.5 h-3.5 flex-shrink-0"></i>
                         </button>
                     </td>
                     <td class="py-2.5 px-3">
-                        <button id="anomalyButton_${idx}" type="button" onclick="openRockAnomalyEditor(${idx})" class="w-full table-input text-left text-xs font-semibold">
+                        <button id="anomalyButton_${idx}" type="button" aria-label="Edit rock core run ${idx + 1} anomalies" onclick="openRockAnomalyEditor(${idx})" class="w-full table-input text-left text-xs font-semibold">
                             ${Array.isArray(r.anomalies) && r.anomalies.length ? `Anomalies (${r.anomalies.length})` : 'Add Anomaly'}
                         </button>
                     </td>
                     <td class="py-2.5 px-3">
-                        <button id="remarksButton_rock_${idx}" type="button" onclick="openRemarksEditor('rock', ${idx}, this)" class="w-full table-input text-left text-xs font-semibold flex items-center space-x-2">
+                        <button id="remarksButton_rock_${idx}" type="button" aria-label="Edit rock core run ${idx + 1} remarks" onclick="openRemarksEditor('rock', ${idx}, this)" class="w-full table-input text-left text-xs font-semibold flex items-center space-x-2">
                             <i data-lucide="message-square-text" class="w-3.5 h-3.5 flex-shrink-0"></i>
                             <span data-remarks-label>${String(r.remarks || '').trim() ? 'Has Notes' : 'Add Remarks'}</span>
                         </button>
                     </td>
                     <td class="py-2.5 px-3 text-center">
-                        <button onclick="deleteRockRow(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        <button type="button" aria-label="Delete rock core run ${idx + 1}" onclick="deleteRockRow(${idx})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -1966,6 +2028,7 @@
                 typeCell.className = 'p-2';
                 const typeSelect = document.createElement('select');
                 typeSelect.className = 'table-select min-w-32';
+                typeSelect.setAttribute('aria-label', `Anomaly ${index + 1} type`);
                 typeSelect.innerHTML = `<option value="">Select type</option>${rockAnomalyTypes.map(type => `<option value="${type}">${type}</option>`).join('')}`;
                 typeSelect.value = anomaly.type;
                 typeSelect.addEventListener('change', () => {
@@ -1978,6 +2041,7 @@
                 topCell.className = 'p-2';
                 const topInput = document.createElement('input');
                 topInput.type = 'number';
+                topInput.setAttribute('aria-label', `Anomaly ${index + 1} top depth in feet`);
                 topInput.step = '0.05';
                 topInput.className = 'table-input min-w-28';
                 topInput.placeholder = 'e.g. 18.5';
@@ -1996,6 +2060,7 @@
                 lengthCell.className = 'p-2';
                 const lengthInput = document.createElement('input');
                 lengthInput.type = 'number';
+                lengthInput.setAttribute('aria-label', `Anomaly ${index + 1} length in inches`);
                 lengthInput.step = '0.1';
                 lengthInput.min = '0.3';
                 lengthInput.className = 'table-input min-w-24';
@@ -2021,6 +2086,7 @@
                 remarkCell.className = 'p-2';
                 const remarkButton = document.createElement('button');
                 remarkButton.type = 'button';
+                remarkButton.setAttribute('aria-label', `Edit anomaly ${index + 1} remark`);
                 remarkButton.className = 'table-input min-w-32 text-left';
                 remarkButton.textContent = anomaly.otherRemark.trim() || 'Add remark';
                 remarkButton.addEventListener('click', () => openRockAnomalyRemarkEditor(index));
@@ -2030,6 +2096,7 @@
                 removeCell.className = 'p-2 text-center';
                 const removeButton = document.createElement('button');
                 removeButton.type = 'button';
+                removeButton.setAttribute('aria-label', `Remove anomaly ${index + 1}`);
                 removeButton.className = 'rounded px-2 py-1 font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40';
                 removeButton.textContent = 'Remove';
                 removeButton.addEventListener('click', () => {
@@ -2446,7 +2513,7 @@
             container.innerHTML = colorsList.map((c, i) => `
                 <span class="inline-flex items-center bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
                     ${i+1}. ${c}
-                    <button type="button" onclick="removeRockColor(${i})" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
+                    <button type="button" aria-label="Remove rock color ${c}" onclick="removeRockColor(${i})" class="ml-1.5 text-amber-700 dark:text-amber-400 hover:text-rose-600 font-bold px-1">&times;</button>
                 </span>
             `).join('');
         }
@@ -4066,7 +4133,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.6",
+                version: "v1.7.9",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4105,7 +4172,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.6",
+                version: "v1.7.9",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4370,6 +4437,10 @@
                 showToast("Excel export is unavailable. Check your internet connection and reload the app.");
                 return;
             }
+            if (typeof buildLithologyLayers !== 'function') {
+                showToast("Excel export is unavailable. Reload the app to load the lithology layer generator.");
+                return;
+            }
 
             const toExcelNumber = (value) => {
                 if (value === "" || value === null || value === undefined) return "";
@@ -4390,7 +4461,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.6"
+                StrataScribeVersion: "v1.7.9"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
@@ -4570,8 +4641,140 @@
                 XLSX.utils.book_append_sheet(wb, worksheet, name);
             });
 
+            const lithologyWorkbook = buildLithologyReviewSheets();
+            lithologyWorkbook.sheets.forEach(({ name, worksheet }) => {
+                XLSX.utils.book_append_sheet(wb, worksheet, name);
+            });
             XLSX.writeFile(wb, buildExportFilename("xlsx"));
-            showToast("Excel workbook exported successfully.");
+            showToast(`Excel workbook exported with ${sheets.length + lithologyWorkbook.sheets.length} sheets, including ${lithologyWorkbook.layerCount} lithology layers.`);
+        }
+
+        function buildLithologyReviewSheets() {
+            if (typeof XLSX === 'undefined' || typeof buildLithologyLayers !== 'function') {
+                throw new Error("Lithology workbook support is unavailable.");
+            }
+
+            const layerHeaders = [
+                "ProjectNumber", "ProjectName", "BoringID", "LayerNumber", "LayerType",
+                "TopDepthFt", "BottomDepthFt", "ThicknessFt", "Origin", "USCS", "RockType",
+                "Gradation", "MajorModifier", "MinorModifier", "Moisture", "Color",
+                "Consistency", "SampleCount", "SampleReferences", "Description"
+            ];
+            const layerRows = [];
+            const reviewRows = [];
+            const sortedBorings = [...borings].sort((a, b) => compareBoringIds(a.id, b.id));
+
+            sortedBorings.forEach((boring) => {
+                const result = buildLithologyLayers(boring, (sample) => {
+                    const nValue = computeN(sample.b2, sample.b3, sample.b1);
+                    return computeConsistencyDensity(nValue, sample.uscs);
+                });
+                result.layers.forEach((layer, index) => {
+                    layerRows.push({
+                        ProjectNumber: projectMeta.number || "",
+                        ProjectName: projectMeta.name || "",
+                        ...layer,
+                        LayerNumber: index + 1
+                    });
+                });
+                reviewRows.push(...result.warnings);
+            });
+
+            const layersSheet = XLSX.utils.json_to_sheet(layerRows, { header: layerHeaders });
+            if (layerRows.length === 0) {
+                XLSX.utils.sheet_add_aoa(layersSheet, [layerHeaders], { origin: "A1" });
+            }
+            layersSheet['!cols'] = layerHeaders.map((header) => {
+                const maxLength = layerRows.reduce((max, row) => {
+                    const value = row[header];
+                    return Math.max(max, value === null || value === undefined ? 0 : String(value).length);
+                }, header.length);
+                return { wch: Math.min(Math.max(maxLength + 2, 12), header === "Description" ? 70 : 36) };
+            });
+            layersSheet['!autofilter'] = {
+                ref: XLSX.utils.encode_range({
+                    s: { r: 0, c: 0 },
+                    e: { r: Math.max(layerRows.length, 1), c: layerHeaders.length - 1 }
+                })
+            };
+
+            const reviewHeaders = ["BoringID", "RecordType", "Record", "Note"];
+            const notesSheet = XLSX.utils.json_to_sheet(reviewRows, { header: reviewHeaders });
+            if (reviewRows.length === 0) {
+                XLSX.utils.sheet_add_aoa(notesSheet, [reviewHeaders], { origin: "A1" });
+                XLSX.utils.sheet_add_aoa(notesSheet, [["", "", "", "No data was omitted or flagged for review."]], { origin: "A2" });
+            }
+            notesSheet['!cols'] = [
+                { wch: 16 },
+                { wch: 20 },
+                { wch: 16 },
+                { wch: 90 }
+            ];
+
+            const guideRows = [
+                { Topic: "Purpose", Details: "Lithology layer review for inspection. This workbook is separate from the OpenGround CSV import ZIP." },
+                { Topic: "Generated sample references", Details: "Sample references are generated by boring and sample type in depth order (for example SS-01, ST-01); they are not saved back to the project." },
+                { Topic: "Surface layers", Details: "Surface-condition thicknesses are accumulated in their entered order from depth 0 and converted from inches to feet." },
+                { Topic: "Soil layers", Details: "Bulk samples are excluded. Other soil sample intervals use the entered sample length, and similar adjacent classifications may merge." },
+                { Topic: "Rock layers", Details: "Consecutive rock runs with the same non-blank rock type may merge; the final layer is clipped to total boring depth when available." },
+                { Topic: "Boundary rules", Details: "Touching samples meet directly; gaps use the specified midpoint snap rules; overlapping sample intervals split at their midpoint." },
+                { Topic: "Review Notes", Details: "Check this sheet for samples, surface conditions, or rock runs that could not be used because required depths or interval lengths were missing." }
+            ];
+            const guideSheet = XLSX.utils.json_to_sheet(guideRows, { header: ["Topic", "Details"] });
+            guideSheet['!cols'] = [{ wch: 28 }, { wch: 110 }];
+
+            return {
+                sheets: [
+                    { name: "Lithology Layers", worksheet: layersSheet },
+                    { name: "Review Notes", worksheet: notesSheet },
+                    { name: "Read Me", worksheet: guideSheet }
+                ],
+                layerCount: layerRows.length,
+                reviewCount: reviewRows.length
+            };
+        }
+
+        function exportOpenGroundCsvZip() {
+            if (!window.OpenGroundExport || typeof window.OpenGroundExport.buildOpenGroundCsvFiles !== "function") {
+                showToast("OpenGround CSV export is unavailable. Reload the app to load the exporter.");
+                return;
+            }
+
+            try {
+                const result = window.OpenGroundExport.buildOpenGroundCsvFiles({
+                    projectMeta,
+                    borings,
+                    computeN,
+                    computeConsistencyDensity,
+                    buildLithologyLayers,
+                    compareBoringIds,
+                    normalizeGroundwaterObservationType
+                });
+                const zipBytes = window.OpenGroundExport.zipFiles(result.files);
+                const zipBlob = new Blob([zipBytes], { type: "application/zip" });
+                const url = URL.createObjectURL(zipBlob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = buildExportFilename("zip").replace(/^StrtScrb\./, "OpenGround.");
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                const sampleTypeWarnings = result.warnings
+                    .map((warning) => warning.match(/sample type "([^"]*)"/i))
+                    .filter(Boolean)
+                    .map((match) => match[1]);
+                const sampleTypesToReview = [...new Set(sampleTypeWarnings)];
+                const lithologyWarnings = result.warnings.length - sampleTypeWarnings.length;
+                let message = `OpenGround ZIP exported: ${result.files.length} CSVs.`;
+                if (sampleTypesToReview.length) message += ` Confirm sample codes: ${sampleTypesToReview.join(", ")}.`;
+                if (lithologyWarnings) message += ` See ${lithologyWarnings} lithology note(s) in Excel.`;
+                showToast(message);
+            } catch (error) {
+                console.error("OpenGround CSV export failed:", error);
+                showToast(`OpenGround CSV export failed: ${error.message || "Unknown error"}.`);
+            }
         }
 
         // --- Lifecycle & Init ---
