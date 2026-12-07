@@ -300,7 +300,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.10",
+                version: "v1.7.11",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -1151,7 +1151,11 @@
                         <input type="text" aria-label="Surface condition ${idx + 1} custom type" id="customTypeInput_${idx}" value="${isCustomType ? sc.type : ''}" oninput="updateSurfaceCondition(${idx}, 'type', this.value)" placeholder="Specify custom type..." class="table-input text-xs ${isCustomType ? '' : 'hidden'} mt-1">
                     </td>
                     <td class="py-2.5 px-3">
-                        <input type="text" aria-label="Surface condition ${idx + 1} remarks" value="${sc.remarks || ''}" oninput="updateSurfaceCondition(${idx}, 'remarks', this.value)" placeholder="Remarks..." class="table-input">
+                        <button id="remarksButton_surface_${idx}" type="button" aria-label="Edit surface condition ${idx + 1} remarks" onclick="openRemarksEditor('surface', ${idx}, this)" class="surface-condition-remarks-button w-full table-input text-xs font-semibold flex items-center justify-center space-x-1">
+                            <i data-lucide="message-square-text" class="w-3.5 h-3.5 flex-shrink-0"></i>
+                            <span class="sm:hidden" data-mobile-remarks-label>${String(sc.remarks || '').trim() ? 'Notes' : 'Add'}</span>
+                            <span class="hidden sm:inline" data-remarks-label>${String(sc.remarks || '').trim() ? 'Has Notes' : 'Add Remarks'}</span>
+                        </button>
                     </td>
                     <td class="py-2.5 px-3 text-center">
                         <div class="flex items-center justify-center space-x-1">
@@ -1746,7 +1750,7 @@
                     <td class="py-2.5 px-3">
                         <input type="number" aria-label="Rock core run ${idx + 1} length in feet" step="0.1" value="${r.runLength || '5.0'}" oninput="updateRockRow(${idx}, 'runLength', this.value)" class="table-input font-bold text-amber-600 text-center">
                     </td>
-                    <td class="py-2.5 px-3 text-center font-extrabold text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded">
+                    <td class="rock-bottom-depth-column py-2.5 px-3 text-center font-extrabold text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded">
                         ${bottomDepth}'
                     </td>
                     <td class="py-2.5 px-3">
@@ -1818,35 +1822,57 @@
             return Number.isFinite(wholeDepth) && Number.isFinite(decimalDepth) ? wholeDepth + decimalDepth : null;
         }
 
+        function getRemarksRows(boring, type) {
+            if (!boring) return null;
+            if (type === 'soil') return boring.samples;
+            if (type === 'rock') return boring.rockSamples;
+            if (type === 'surface') return boring.surfaceConditions;
+            return null;
+        }
+
         function openRemarksEditor(type, idx, trigger) {
             const boringIndex = activeBoringIndex;
             const boring = borings[boringIndex];
-            const rows = type === 'soil' ? boring && boring.samples : boring && boring.rockSamples;
+            const rows = getRemarksRows(boring, type);
             const row = rows && rows[idx];
             if (!row) return;
 
             remarksEditorTarget = { type, boringIndex, index: idx };
             remarksEditorTrigger = trigger || null;
-            document.getElementById('remarksEditorTitle').textContent = type === 'soil' ? 'Soil Remarks' : 'Rock Remarks';
+            const titleByType = {
+                soil: 'Soil Remarks',
+                rock: 'Rock Remarks',
+                surface: 'Surface Condition Remarks'
+            };
+            document.getElementById('remarksEditorTitle').textContent = titleByType[type];
 
-            const topDepth = getRemarksDepth(row.whole, row.dec);
-            const topDepthLabel = topDepth === null ? 'N/A' : `${topDepth.toFixed(1)} ft`;
             let details;
-            if (type === 'soil') {
+            if (type === 'surface') {
+                const thicknessText = String(row.thickness == null ? '' : row.thickness).trim();
                 details = [
                     ['Boring ID', boring.id || 'N/A'],
-                    ['Depth', topDepthLabel],
-                    ['Sample Type', row.type || 'N/A']
+                    ['Surface Condition', row.type || 'N/A'],
+                    ['Thickness', thicknessText ? `${thicknessText} in` : 'N/A']
                 ];
             } else {
-                const runLengthText = String(row.runLength == null ? '' : row.runLength).trim();
-                const runLength = Number(runLengthText);
-                const bottomDepth = topDepth !== null && runLengthText !== '' && Number.isFinite(runLength) ? topDepth + runLength : null;
-                details = [
-                    ['Boring ID', boring.id || 'N/A'],
-                    ['Top Depth', topDepthLabel],
-                    ['Bottom Depth', bottomDepth === null ? 'N/A' : `${bottomDepth.toFixed(1)} ft`]
-                ];
+                const topDepth = getRemarksDepth(row.whole, row.dec);
+                const topDepthLabel = topDepth === null ? 'N/A' : `${topDepth.toFixed(1)} ft`;
+                if (type === 'soil') {
+                    details = [
+                        ['Boring ID', boring.id || 'N/A'],
+                        ['Depth', topDepthLabel],
+                        ['Sample Type', row.type || 'N/A']
+                    ];
+                } else {
+                    const runLengthText = String(row.runLength == null ? '' : row.runLength).trim();
+                    const runLength = Number(runLengthText);
+                    const bottomDepth = topDepth !== null && runLengthText !== '' && Number.isFinite(runLength) ? topDepth + runLength : null;
+                    details = [
+                        ['Boring ID', boring.id || 'N/A'],
+                        ['Top Depth', topDepthLabel],
+                        ['Bottom Depth', bottomDepth === null ? 'N/A' : `${bottomDepth.toFixed(1)} ft`]
+                    ];
+                }
             }
 
             const detailsContainer = document.getElementById('remarksEditorDetails');
@@ -1877,9 +1903,13 @@
                 pocketPenSelect.value = pocketPenValue === '' ? '' : String(Number(pocketPenValue).toFixed(2));
             }
 
+            const quickInsertSection = document.getElementById('remarksQuickInsertSection');
+            quickInsertSection.classList.toggle('hidden', type === 'surface');
             const quickInserts = type === 'soil'
                 ? ['DRILLER REMARK', 'GRASS ROOTS', 'TREE ROOTS', 'BRANCHES', 'ORGANICS', 'TRASH', 'ODOR', 'HARD DRILLING', ...(row.type === 'BULK' ? ['NUMBER OF BUCKETS'] : [])]
-                : ['VOID/CAVITY', 'SOIL SEAM', '% CORE WATER LOSS', 'CORE LOSS', 'BROKEN CORE'];
+                : type === 'rock'
+                    ? ['VOID/CAVITY', 'SOIL SEAM', '% CORE WATER LOSS', 'CORE LOSS', 'BROKEN CORE']
+                    : [];
             const quickInsertContainer = document.getElementById('remarksQuickInsertButtons');
             quickInsertContainer.innerHTML = '';
             quickInserts.forEach(text => {
@@ -1919,7 +1949,7 @@
         function updateRemarksEditor(value) {
             if (!remarksEditorTarget) return;
             const boring = borings[remarksEditorTarget.boringIndex];
-            const rows = boring && (remarksEditorTarget.type === 'soil' ? boring.samples : boring.rockSamples);
+            const rows = getRemarksRows(boring, remarksEditorTarget.type);
             const row = rows && rows[remarksEditorTarget.index];
             if (!row) return;
 
@@ -1928,6 +1958,8 @@
             const button = document.getElementById(`remarksButton_${remarksEditorTarget.type}_${remarksEditorTarget.index}`);
             const label = button && button.querySelector('[data-remarks-label]');
             if (label) label.textContent = String(value || '').trim() ? 'Has Notes' : 'Add Remarks';
+            const mobileLabel = button && button.querySelector('[data-mobile-remarks-label]');
+            if (mobileLabel) mobileLabel.textContent = String(value || '').trim() ? 'Notes' : 'Add';
             markUnsaved();
             void saveLocal();
         }
@@ -4133,7 +4165,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.10",
+                version: "v1.7.11",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4172,7 +4204,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.10",
+                version: "v1.7.11",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4461,7 +4493,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.10"
+                StrataScribeVersion: "v1.7.11"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
