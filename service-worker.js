@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strata-scribe-v1.7.9-accessibility';
+const CACHE_NAME = 'strata-scribe-v1.7.10-typography';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -300,7 +300,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.9",
+                version: "v1.7.10",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4133,7 +4133,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.9",
+                version: "v1.7.10",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4172,7 +4172,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.9",
+                version: "v1.7.10",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4461,7 +4461,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.9"
+                StrataScribeVersion: "v1.7.10"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
