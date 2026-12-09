@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strata-scribe-v1.7.11-compact-mobile';
+const CACHE_NAME = 'strata-scribe-v1.7.12-gloves-mode';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
