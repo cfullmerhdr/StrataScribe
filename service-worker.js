@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strata-scribe-v1.7.12-gloves-mode';
+const CACHE_NAME = 'strata-scribe-v1.7.13-tools-scroll';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
