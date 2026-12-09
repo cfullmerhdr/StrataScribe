@@ -13,6 +13,7 @@
         const DB_VERSION = 3;
         const LOCAL_STORAGE_KEY = 'strata_scribe_autosave_v1_6_10';
         const TUTORIAL_DISMISSED_KEY = 'strataScribeTutorialDismissed_v1_7_0';
+        const GLOVES_MODE_STORAGE_KEY = 'strataScribeGlovesMode_v1';
 
         function openDB() {
             return new Promise((resolve, reject) => {
@@ -300,7 +301,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.11",
+                version: "v1.7.12",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -325,6 +326,22 @@
         function toggleThemeFromTools() {
             document.documentElement.classList.toggle('dark');
             localStorage.setItem('geoTabletTheme_v1_6_9', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        }
+
+        function setGlovesModeEnabled(enabled) {
+            document.documentElement.classList.toggle('gloves-mode', enabled);
+            localStorage.setItem(GLOVES_MODE_STORAGE_KEY, enabled ? 'enabled' : 'disabled');
+
+            const toggle = document.getElementById('glovesModeToggle');
+            const status = document.getElementById('glovesModeStatus');
+            if (toggle && status) {
+                toggle.setAttribute('aria-pressed', String(enabled));
+                status.textContent = enabled ? 'On' : 'Off';
+            }
+        }
+
+        function toggleGlovesModeFromTools() {
+            setGlovesModeEnabled(!document.documentElement.classList.contains('gloves-mode'));
         }
 
         // --- Reference Data & Dropdowns ---
@@ -430,6 +447,7 @@
         ];
 
         if (localStorage.getItem('geoTabletTheme_v1_6_9') === 'dark') document.documentElement.classList.add('dark');
+        setGlovesModeEnabled(localStorage.getItem(GLOVES_MODE_STORAGE_KEY) === 'enabled');
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
@@ -4165,7 +4183,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.11",
+                version: "v1.7.12",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4204,7 +4222,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.11",
+                version: "v1.7.12",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4493,7 +4511,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.11"
+                StrataScribeVersion: "v1.7.12"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
