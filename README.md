@@ -1,6 +1,6 @@
 # StrataScribe
 
-Current application version: **v1.7.13**.
+Current application version: **v1.7.14**.
 
 A Progressive Web App (PWA) for geotechnical field logging of borings, soil samples, rock cores, groundwater observations, GPS locations, and drilling activities.
 
@@ -26,9 +26,15 @@ Built for field use on phones, tablets, and desktops, Strata Scribe supports off
 - Installable PWA for Android, iOS, Windows, and macOS
 - Consistent, responsive typography sized for comfortable reading on phones, tablets, and desktops
 - Compact mobile tables with surface-condition remarks editors and easier-to-scan rock depth headings
-- Optional Gloves Mode with larger entry fields and touch controls
+- Optional Gloves Mode with five adjustable sizes for entry fields, buttons, property chips, and dropdown options
 
 Designed to reduce paperwork, improve data consistency, and simplify geotechnical field documentation.
+
+### Tests
+
+- `npm test` runs the Node.js unit tests.
+- `npm run test:browser` checks Gloves Mode sizing and page/menu scrolling at phone, tablet, and desktop viewports.
+- Install dependencies with `npm install`, then install the browser once with `npx playwright install chromium`.
 
 ### OpenGround exports
 

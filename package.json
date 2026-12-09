@@ -1,0 +1,11 @@
+{
+  "name": "stratascribe",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1"
+  }
+}

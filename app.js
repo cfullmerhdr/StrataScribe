@@ -14,6 +14,17 @@
         const LOCAL_STORAGE_KEY = 'strata_scribe_autosave_v1_6_10';
         const TUTORIAL_DISMISSED_KEY = 'strataScribeTutorialDismissed_v1_7_0';
         const GLOVES_MODE_STORAGE_KEY = 'strataScribeGlovesMode_v1';
+        const GLOVES_MODE_LEVEL_STORAGE_KEY = 'strataScribeGlovesModeLevel_v1';
+        const GLOVES_MODE_LEVELS = [
+            { label: 'Standard', controlHeight: '56px', entryFontSize: '18px', buttonFontSize: '18px', labelFontSize: '15px', checkboxSize: '24px', iconSize: '24px', chipPadding: '12px', padding: '0.75rem' },
+            { label: 'Comfortable', controlHeight: '64px', entryFontSize: '20px', buttonFontSize: '20px', labelFontSize: '16px', checkboxSize: '28px', iconSize: '28px', chipPadding: '14px', padding: '0.875rem' },
+            { label: 'Large', controlHeight: '72px', entryFontSize: '22px', buttonFontSize: '22px', labelFontSize: '17px', checkboxSize: '32px', iconSize: '32px', chipPadding: '16px', padding: '1rem' },
+            { label: 'Extra Large', controlHeight: '80px', entryFontSize: '24px', buttonFontSize: '24px', labelFontSize: '18px', checkboxSize: '36px', iconSize: '36px', chipPadding: '18px', padding: '1.125rem' },
+            { label: 'Maximum', controlHeight: '88px', entryFontSize: '26px', buttonFontSize: '26px', labelFontSize: '19px', checkboxSize: '40px', iconSize: '40px', chipPadding: '20px', padding: '1.25rem' }
+        ];
+        let glovesModeLevel = 1;
+        let glovesModeOriginalSetting = null;
+        let glovesModeDraftSetting = null;
 
         function openDB() {
             return new Promise((resolve, reject) => {
@@ -242,7 +253,8 @@
             projectBoringProfilesModal: closeProjectBoringProfilesModal,
             summaryFiguresModal: closeSummaryFiguresModal,
             projectBoringMapModal: closeProjectBoringMapModal,
-            tutorialModal: closeTutorialModal
+            tutorialModal: closeTutorialModal,
+            glovesModeSettingsModal: cancelGlovesModeSettings
         };
 
         document.addEventListener('keydown', (event) => {
@@ -301,7 +313,7 @@
         function exportJSONBackupSilently() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.13",
+                version: "v1.7.14",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -328,20 +340,100 @@
             localStorage.setItem('geoTabletTheme_v1_6_9', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
         }
 
-        function setGlovesModeEnabled(enabled) {
-            document.documentElement.classList.toggle('gloves-mode', enabled);
-            localStorage.setItem(GLOVES_MODE_STORAGE_KEY, enabled ? 'enabled' : 'disabled');
+        function applyGlovesModeAppearance(enabled, level) {
+            const settings = GLOVES_MODE_LEVELS[level - 1];
+            if (!settings) throw new RangeError(`Unsupported Gloves Mode level: ${level}`);
 
-            const toggle = document.getElementById('glovesModeToggle');
+            const root = document.documentElement;
+            root.classList.toggle('gloves-mode', enabled);
+            root.dataset.glovesModeLevel = String(level);
+            root.style.setProperty('--gloves-control-height', settings.controlHeight);
+            root.style.setProperty('--gloves-entry-font-size', settings.entryFontSize);
+            root.style.setProperty('--gloves-button-font-size', settings.buttonFontSize);
+            root.style.setProperty('--gloves-label-font-size', settings.labelFontSize);
+            root.style.setProperty('--gloves-checkbox-size', settings.checkboxSize);
+            root.style.setProperty('--gloves-icon-size', settings.iconSize);
+            root.style.setProperty('--gloves-chip-padding', settings.chipPadding);
+            root.style.setProperty('--gloves-control-padding', settings.padding);
+
             const status = document.getElementById('glovesModeStatus');
-            if (toggle && status) {
-                toggle.setAttribute('aria-pressed', String(enabled));
-                status.textContent = enabled ? 'On' : 'Off';
-            }
+            if (status) status.textContent = enabled ? settings.label : 'Off';
         }
 
-        function toggleGlovesModeFromTools() {
-            setGlovesModeEnabled(!document.documentElement.classList.contains('gloves-mode'));
+        function getStoredGlovesModeLevel() {
+            const storedLevel = Number(localStorage.getItem(GLOVES_MODE_LEVEL_STORAGE_KEY));
+            return Number.isInteger(storedLevel) && storedLevel >= 1 && storedLevel <= GLOVES_MODE_LEVELS.length
+                ? storedLevel
+                : 1;
+        }
+
+        function updateGlovesModeChoiceState() {
+            if (!glovesModeDraftSetting) return;
+            const selectedChoice = glovesModeDraftSetting.enabled
+                ? String(glovesModeDraftSetting.level)
+                : 'off';
+            document.querySelectorAll('#glovesModeSettingsModal [data-gloves-choice]').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.glovesChoice === selectedChoice));
+            });
+        }
+
+        function openGlovesModeSettings() {
+            const modal = document.getElementById('glovesModeSettingsModal');
+            if (!modal) return;
+
+            glovesModeOriginalSetting = {
+                enabled: document.documentElement.classList.contains('gloves-mode'),
+                level: glovesModeLevel
+            };
+            glovesModeDraftSetting = { ...glovesModeOriginalSetting };
+            updateGlovesModeChoiceState();
+            modal.classList.remove('hidden');
+            const selectedChoice = modal.querySelector('[aria-pressed="true"]');
+            if (selectedChoice) selectedChoice.focus();
+        }
+
+        function previewGlovesModeChoice(choice) {
+            if (!glovesModeDraftSetting) return;
+            if (choice === 'off') {
+                glovesModeDraftSetting.enabled = false;
+            } else {
+                const level = Number(choice);
+                if (!Number.isInteger(level) || level < 1 || level > GLOVES_MODE_LEVELS.length) {
+                    throw new RangeError(`Unsupported Gloves Mode choice: ${choice}`);
+                }
+                glovesModeDraftSetting = { enabled: true, level: level };
+            }
+
+            applyGlovesModeAppearance(glovesModeDraftSetting.enabled, glovesModeDraftSetting.level);
+            updateGlovesModeChoiceState();
+        }
+
+        function closeGlovesModeSettings() {
+            const modal = document.getElementById('glovesModeSettingsModal');
+            if (modal) modal.classList.add('hidden');
+            glovesModeOriginalSetting = null;
+            glovesModeDraftSetting = null;
+            const toggle = document.getElementById('toolsMenuButton');
+            if (toggle) toggle.focus();
+        }
+
+        function cancelGlovesModeSettings() {
+            if (glovesModeOriginalSetting) {
+                applyGlovesModeAppearance(
+                    glovesModeOriginalSetting.enabled,
+                    glovesModeOriginalSetting.level
+                );
+            }
+            closeGlovesModeSettings();
+        }
+
+        function applyGlovesModeSettings() {
+            if (!glovesModeDraftSetting) return;
+            glovesModeLevel = glovesModeDraftSetting.level;
+            localStorage.setItem(GLOVES_MODE_LEVEL_STORAGE_KEY, String(glovesModeLevel));
+            localStorage.setItem(GLOVES_MODE_STORAGE_KEY, glovesModeDraftSetting.enabled ? 'enabled' : 'disabled');
+            applyGlovesModeAppearance(glovesModeDraftSetting.enabled, glovesModeLevel);
+            closeGlovesModeSettings();
         }
 
         // --- Reference Data & Dropdowns ---
@@ -447,7 +539,11 @@
         ];
 
         if (localStorage.getItem('geoTabletTheme_v1_6_9') === 'dark') document.documentElement.classList.add('dark');
-        setGlovesModeEnabled(localStorage.getItem(GLOVES_MODE_STORAGE_KEY) === 'enabled');
+        glovesModeLevel = getStoredGlovesModeLevel();
+        applyGlovesModeAppearance(
+            localStorage.getItem(GLOVES_MODE_STORAGE_KEY) === 'enabled',
+            glovesModeLevel
+        );
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
@@ -1416,7 +1512,7 @@
                     ? "bg-amber-500 text-slate-950 font-bold border-amber-600 shadow-sm" 
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 font-medium";
                 const escapedOpt = opt.replace(/"/g, '&quot;').replace(/'/g, "&#39;");
-                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
+                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="gloves-chip px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
             }).join('');
         }
 
@@ -1433,7 +1529,7 @@
                     ? "bg-amber-500 text-slate-950 font-bold border-amber-600 shadow-sm" 
                     : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 font-medium";
                 const escapedOpt = opt.replace(/"/g, '&quot;').replace(/'/g, "&#39;");
-                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
+                return `<button type="button" onclick="${callbackName}('${escapedOpt}')" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${displayLabel}" class="gloves-chip px-2.5 py-1.5 rounded-lg border text-xs transition ${activeClass}">${displayLabel}</button>`;
             }).join('');
         }
 
@@ -4183,7 +4279,7 @@
         function exportJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.13",
+                version: "v1.7.14",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4222,7 +4318,7 @@
         async function shareProjectJSON() {
             const payload = {
                 application: "StrataScribe",
-                version: "v1.7.13",
+                version: "v1.7.14",
                 exportTimestamp: new Date().toISOString(),
                 projectMeta: projectMeta,
                 borings: borings
@@ -4511,7 +4607,7 @@
                 ProjectName: projectMeta.name || "",
                 Client: projectMeta.client || "",
                 ExportDate: new Date().toISOString().slice(0, 10),
-                StrataScribeVersion: "v1.7.13"
+                StrataScribeVersion: "v1.7.14"
             }];
             const boringRows = borings.map(b => ({
                 BoringID: b.id || "",
